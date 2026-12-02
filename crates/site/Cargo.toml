@@ -6,14 +6,3 @@ publish = false
 
 [dependencies]
 leptos = { version = "0.8", default-features = false, features = ["csr"] }
-web-sys = { version = "0.3", features = [
-    "Window",
-    "Document",
-    "Element",
-    "Event",
-    "KeyboardEvent",
-    "DomRect",
-    "ScrollBehavior",
-    "ScrollLogicalPosition",
-    "ScrollIntoViewOptions",
-] }

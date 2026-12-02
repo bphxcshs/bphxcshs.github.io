@@ -8,14 +8,12 @@ use crate::components::footer::Footer;
 use crate::components::hero::Hero;
 use crate::components::join::Join;
 use crate::components::mission::Mission;
-use crate::components::nav::Nav;
 use crate::components::requirements::Requirements;
 use crate::components::values::Values;
 
 #[component]
 pub fn App() -> impl IntoView {
     view! {
-        <Nav />
         <main>
             <Hero />
             <About />
