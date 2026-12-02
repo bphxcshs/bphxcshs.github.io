@@ -7,10 +7,8 @@ pub fn Accomplishments() -> impl IntoView {
     view! {
         <section id="accomplishments" class="accomplishments-section">
             <div class="container section-panel">
-                <h2>"2025-2026 key accomplishments"</h2>
-                <p class="accomplishments-lead">
-                    "Here is what the chapter did during the 2025-2026 school year."
-                </p>
+                <h2>"Key accomplishments"</h2>
+                <p class="accomplishments-lead">"What the chapter has run and built so far."</p>
                 <div class="accomplishments-grid">
                     {ACCOMPLISHMENTS
                         .iter()

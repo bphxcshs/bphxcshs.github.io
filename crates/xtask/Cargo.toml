@@ -6,3 +6,4 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+content = { path = "../content" }

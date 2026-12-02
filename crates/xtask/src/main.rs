@@ -22,6 +22,19 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+fn write_events() -> std::io::Result<()> {
+    let root = Path::new("dist/events");
+    if root.exists() {
+        fs::remove_dir_all(root)?;
+    }
+    for event in content::EVENTS.iter() {
+        let dir = root.join(event.slug);
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join("index.html"), shell::event_html(event))?;
+    }
+    Ok(())
+}
+
 fn main() -> anyhow::Result<()> {
     fs::create_dir_all("dist/pkg")?;
 
@@ -50,7 +63,8 @@ fn main() -> anyhow::Result<()> {
     )?;
 
     fs::write("dist/index.html", shell::index_html())?;
-    fs::write("dist/404.html", shell::index_html())?;
+    fs::write("dist/404.html", shell::not_found_html())?;
+    write_events()?;
     copy_dir(Path::new("public"), Path::new("dist"))?;
 
     Ok(())

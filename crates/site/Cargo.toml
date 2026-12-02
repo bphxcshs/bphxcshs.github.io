@@ -5,4 +5,5 @@ edition = "2024"
 publish = false
 
 [dependencies]
+content = { path = "../content" }
 leptos = { version = "0.8", default-features = false, features = ["csr"] }

@@ -44,9 +44,9 @@ pub const ACCOMPLISHMENTS: [Accomplishment; 7] = [
         impact: "More members competing in USACO",
     },
     Accomplishment {
-        tag: "Initiative",
-        title: "Planned the AI Literacy Bootcamp & Hackathon",
-        summary: "A five-day program for Phoenix-area students ages 13 to 18. They'll learn how AI and machine learning work, use it on a community problem, and show the result at a demo day.",
-        impact: "Launching in 2026-2027",
+        tag: "Hackathon",
+        title: "Hosted Firebytes at Heritage HQ",
+        summary: "Held November 21, 2026 for Phoenix-area students. Teams trained models on data they collected themselves, then presented projects on community problems. More than 60 people came.",
+        impact: "First Firebytes held",
     },
 ];
