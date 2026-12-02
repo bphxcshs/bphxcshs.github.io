@@ -17,7 +17,7 @@ pub fn Requirements() -> impl IntoView {
                             "Show you're serious about computer science, either through personal projects or by showing up to meetings."
                         </li>
                         <li>
-                            "Give back by tutoring kids or doing other computer science outreach."
+                            "Have over fifteen volunteer hours every year."
                         </li>
                     </ul>
                 </div>
