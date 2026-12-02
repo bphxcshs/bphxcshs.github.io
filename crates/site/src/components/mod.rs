@@ -5,6 +5,7 @@ pub mod events;
 pub mod footer;
 pub mod hero;
 pub mod join;
+pub mod members;
 pub mod mission;
 pub mod requirements;
 pub mod values;

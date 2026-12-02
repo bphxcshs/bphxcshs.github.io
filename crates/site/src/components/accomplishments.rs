@@ -5,30 +5,27 @@ use crate::model::accomplishments::ACCOMPLISHMENTS;
 #[component]
 pub fn Accomplishments() -> impl IntoView {
     view! {
-        <section id="accomplishments" class="accomplishments-section">
-            <div class="container section-panel">
-                <h2>"Key accomplishments"</h2>
-                <p class="accomplishments-lead">"What the chapter has run and built so far."</p>
-                <div class="accomplishments-grid">
+        <section id="accomplishments" class="accomplishments">
+            <div class="wrap">
+                <header class="section-head">
+                    <h2>"Key accomplishments"</h2>
+                    <p>"Seven things the chapter ran, built, or kept going during the 2025–26 year."</p>
+                </header>
+                <ol class="ledger">
                     {ACCOMPLISHMENTS
                         .iter()
                         .map(|item| {
                             view! {
-                                <div class="accomplishment-card">
-                                    <p class="accomplishment-tag">{item.tag}</p>
+                                <li class="ledger-row">
+                                    <p class="ledger-tag">{item.tag}</p>
                                     <h3>{item.title}</h3>
-                                    <p class="accomplishment-summary">{item.summary}</p>
-                                    <dl class="accomplishment-meta">
-                                        <div>
-                                            <dt>"Impact"</dt>
-                                            <dd>{item.impact}</dd>
-                                        </div>
-                                    </dl>
-                                </div>
+                                    <p class="ledger-summary">{item.summary}</p>
+                                    <p class="ledger-impact">{item.impact}</p>
+                                </li>
                             }
                         })
                         .collect_view()}
-                </div>
+                </ol>
             </div>
         </section>
     }

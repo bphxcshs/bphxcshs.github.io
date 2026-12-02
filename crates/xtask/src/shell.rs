@@ -1,6 +1,21 @@
 use std::fmt::Write as _;
 
+use content::languages::LANGUAGES;
 use content::{Block, Event};
+
+const FONT_LINKS: &str = r#"<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=Sometype+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />"#;
+
+const INTRO_BOOT: &str = r#"<script>
+if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  document.documentElement.classList.add("intro-pending");
+  window.__introFallback = setTimeout(function () {
+    document.documentElement.classList.remove("intro-pending");
+    document.documentElement.classList.add("intro-done");
+  }, 15000);
+}
+</script>"#;
 
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -16,8 +31,53 @@ fn escape(text: &str) -> String {
     out
 }
 
+fn json_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn intro_html() -> String {
+    let phrase = "BASIS Phoenix Computer Science Honor Society";
+    let items: Vec<String> = LANGUAGES
+        .iter()
+        .map(|language| {
+            let line = language.code.replace("Hello World!", phrase);
+            format!(
+                r#"{{"name":"{name}","code":"{code}"}}"#,
+                name = json_escape(language.name),
+                code = json_escape(&line),
+            )
+        })
+        .collect();
+
+    format!(
+        r#"<div id="intro" class="intro" aria-hidden="true">
+<script type="application/json" id="intro-data">[{items}]</script>
+<p class="intro-line"><code id="intro-code"></code></p>
+</div>
+"#,
+        items = items.join(","),
+    )
+}
+
 pub fn index_html() -> String {
-    r#"<!doctype html>
+    let mut html = String::new();
+    let _ = write!(
+        html,
+        r#"<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -25,17 +85,24 @@ pub fn index_html() -> String {
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <meta name="description" content="BASIS Phoenix Computer Science Honor Society" />
 <title>CSHS | Basis Phoenix</title>
+{FONT_LINKS}
+<link rel="stylesheet" href="style.css" />
+{INTRO_BOOT}
 </head>
-<body>
+<body class="home">
 <noscript>This site requires JavaScript.</noscript>
+{intro}
 <script type="module">
   import init from "./pkg/site.js";
   init().catch(console.error);
 </script>
+<script src="main.js" defer></script>
 </body>
 </html>
-"#
-    .to_string()
+"#,
+        intro = intro_html(),
+    );
+    html
 }
 
 pub fn not_found_html() -> String {
@@ -47,13 +114,19 @@ pub fn not_found_html() -> String {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <meta name="description" content="BASIS Phoenix Computer Science Honor Society" />
 <title>CSHS | Basis Phoenix</title>
+<link rel="stylesheet" href="/style.css" />
 </head>
-<body>
-<noscript>This site requires JavaScript.</noscript>
-<script type="module">
-  import init from "/pkg/site.js";
-  init().catch(console.error);
-</script>
+<body class="event-body">
+<header class="site-head">
+<a href="/index.html">BASIS Phoenix CSHS</a>
+</header>
+<main class="event-page">
+<h1>That page isn't here</h1>
+<p><a href="/index.html">Back to the chapter site</a></p>
+</main>
+<footer class="site-foot">
+<p>&copy; 2024-2026 BASIS Phoenix Computer Science Honor Society</p>
+</footer>
 </body>
 </html>
 "#
@@ -73,27 +146,28 @@ pub fn event_html(event: &Event) -> String {
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <meta name="description" content="{}" />
 <title>{} | BASIS Phoenix CSHS</title>
+<link rel="stylesheet" href="../../style.css" />
 </head>
-<body>
-<header>
+<body class="event-body">
+<header class="site-head">
 <a href="../../index.html">BASIS Phoenix CSHS</a>
 </header>
-<main>
-<p><a href="../../index.html#events">All events</a></p>
+<main class="event-page">
+<p class="event-back"><a href="../../index.html#events">All events</a></p>
+<p class="event-kicker">{}</p>
 <h1>{}</h1>
-<p>{}</p>
 "#,
         escape(event.summary),
         escape(event.name),
-        escape(event.title),
         escape(event.tag),
+        escape(event.title),
     );
 
     for paragraph in event.intro {
-        let _ = writeln!(html, "<p>{}</p>", escape(paragraph));
+        let _ = writeln!(html, "<p class=\"event-intro\">{}</p>", escape(paragraph));
     }
 
-    html.push_str("<dl>\n");
+    html.push_str("<dl class=\"event-facts\">\n");
     for (term, detail) in event.facts {
         let _ = writeln!(
             html,
@@ -122,7 +196,7 @@ pub fn event_html(event: &Event) -> String {
             }
             Block::Cards { heading, items } => {
                 let _ = writeln!(html, "<h2>{}</h2>", escape(heading));
-                html.push_str("<div>\n");
+                html.push_str("<div class=\"event-card-grid\">\n");
                 for card in *items {
                     let _ = write!(
                         html,
@@ -137,9 +211,9 @@ pub fn event_html(event: &Event) -> String {
     }
 
     html.push_str(
-        r#"<p><a href="../../index.html#events">Back to all events</a></p>
+        r#"<p class="event-back"><a href="../../index.html#events">Back to all events</a></p>
 </main>
-<footer>
+<footer class="site-foot">
 <p>&copy; 2024-2026 BASIS Phoenix Computer Science Honor Society</p>
 <p>Advised by Ms. Yoo | Founded August 2024</p>
 </footer>
