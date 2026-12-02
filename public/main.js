@@ -1,8 +1,45 @@
-/* BASIS Phoenix CSHS — opening sequence, event deck, member columns. */
+/* BASIS Phoenix CSHS — intro, corridor walk, event deck, roster wall, canvas ground. */
 (function () {
   "use strict";
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* Shared walk state. The whole homepage is one track: native scroll drives
+     leftward translation (desktop) or stays vertical (mobile / reduced motion).
+     Cycle stations freeze the walk (dwell) and let scroll run their content. */
+  var walk = {
+    horizontal: false,
+    scrollY: 0,
+    vel: 0,
+    track: null,
+    spacer: null,
+    stations: [],
+    segments: [],
+    total: 0,
+    onProgress: [],
+  };
+
+  var STATION_NAMES = {
+    home: "Arrival",
+    events: "Events",
+    members: "Members",
+    accomplishments: "Accomplishments",
+    desk: "The desk",
+    exit: "Exit",
+  };
+
+  var STATION_TINTS = [
+    [140, 164, 155], /* sage */
+    [162, 140, 164], /* mauve */
+    [140, 164, 155], /* sage */
+    [147, 157, 153], /* sage-muted */
+    [156, 147, 157], /* mauve-muted */
+    [140, 164, 155], /* sage */
+  ];
+
+  /* stations that freeze the walk and cycle their content on scroll,
+     with dwell length in viewport heights */
+  var DWELL_VH = { events: 1.9, members: 1.5 };
 
   /* ------------------------------------------------------------------ */
   /* Opening sequence: the chapter name in 38 languages, accelerating.  */
@@ -90,7 +127,169 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Event deck: a shallow 3D orbit around the front card.              */
+  /* Corridor: native scroll drives the track. Walk segments move 1:1;   */
+  /* dwell segments hold a station centered while scroll cycles it.      */
+  /* ------------------------------------------------------------------ */
+
+  function progressOf(el, horizontal) {
+    var rect = el.getBoundingClientRect();
+    if (horizontal) {
+      var vw = window.innerWidth;
+      var span = vw + rect.width;
+      return Math.min(1, Math.max(0, (vw - rect.left) / span));
+    }
+    var vh = window.innerHeight;
+    var vspan = vh + rect.height;
+    return Math.min(1, Math.max(0, (vh - rect.top) / vspan));
+  }
+
+  function setupCorridor() {
+    var track = document.getElementById("track");
+    var spacer = document.querySelector(".corridor-spacer");
+    if (!track || !spacer) return;
+
+    walk.track = track;
+    walk.spacer = spacer;
+
+    walk.stations = Array.prototype.slice
+      .call(track.querySelectorAll(".station"))
+      .map(function (el) {
+        return { el: el, id: el.id, name: STATION_NAMES[el.id] || el.id, yCentered: 0, progress: 0 };
+      });
+
+    var posEl = document.getElementById("walk-pos");
+    var nameEl = document.getElementById("walk-name");
+    var lineEl = document.getElementById("walk-line");
+
+    /* piecewise scroll map: walk segments (1:1) with dwell segments
+       inserted where a station freezes and cycles its content */
+    function buildMapping() {
+      var vh = window.innerHeight;
+      var segs = [];
+      var y = 0;
+      walk.stations.forEach(function (station, i) {
+        var off = station.el.offsetLeft;
+        var dwell = DWELL_VH[station.id] ? DWELL_VH[station.id] * vh : 0;
+        if (dwell > 0 && i > 0) {
+          segs.push({ y0: y, y1: y + dwell, p0: off, p1: off, dwell: station });
+          station.yCentered = y;
+          y += dwell;
+        } else {
+          station.yCentered = y;
+        }
+        if (i < walk.stations.length - 1) {
+          var nextOff = walk.stations[i + 1].el.offsetLeft;
+          segs.push({ y0: y, y1: y + (nextOff - off), p0: off, p1: nextOff, dwell: null });
+          y += nextOff - off;
+        } else {
+          walk.total = y;
+        }
+      });
+      walk.segments = segs;
+      spacer.style.height = y + vh + "px";
+    }
+
+    function mapScroll(y) {
+      var segs = walk.segments;
+      for (var i = 0; i < segs.length; i++) {
+        var s = segs[i];
+        if (y <= s.y1 || i === segs.length - 1) {
+          var t = s.y1 > s.y0 ? Math.min(1, Math.max(0, (y - s.y0) / (s.y1 - s.y0))) : 0;
+          return { p: s.p0 + (s.p1 - s.p0) * t, dwell: s.dwell, t: t };
+        }
+      }
+      return { p: 0, dwell: null, t: 0 };
+    }
+
+    function apply() {
+      walk.horizontal = !reduceMotion && window.innerWidth >= 900;
+      document.body.classList.toggle("corridor-on", walk.horizontal);
+      track.style.transform = "";
+      if (walk.horizontal) {
+        buildMapping();
+      } else {
+        spacer.style.height = "";
+      }
+      update();
+    }
+
+    function update() {
+      var y = window.scrollY;
+      walk.vel = y - walk.scrollY;
+      walk.scrollY = y;
+
+      if (walk.horizontal) {
+        var m = mapScroll(y);
+        track.style.transform = "translate3d(" + (-m.p).toFixed(1) + "px, 0, 0)";
+
+        if (lineEl) {
+          var frac = walk.total > 0 ? Math.min(1, y / walk.total) : 0;
+          lineEl.style.width = (frac * 100).toFixed(2) + "%";
+        }
+
+        var center = m.p + window.innerWidth / 2;
+        var current = walk.stations[0];
+        for (var i = 0; i < walk.stations.length; i++) {
+          var off = walk.stations[i].el.offsetLeft;
+          if (center < off + window.innerWidth) {
+            current = walk.stations[i];
+            break;
+          }
+        }
+
+        walk.stations.forEach(function (station) {
+          if (m.dwell === station) {
+            station.progress = m.t;
+          } else {
+            var sOff = station.el.offsetLeft;
+            if (m.p < sOff - 1) station.progress = 0;
+            else if (m.p > sOff + 1) station.progress = 1;
+            /* exactly at the boundary: keep the previous state */
+          }
+        });
+
+        if (posEl) {
+          posEl.textContent =
+            String(walk.stations.indexOf(current) + 1).padStart(2, "0") +
+            " / " +
+            String(walk.stations.length).padStart(2, "0");
+        }
+        if (nameEl) nameEl.textContent = current.name;
+      } else {
+        walk.stations.forEach(function (station) {
+          station.progress = progressOf(station.el, false);
+        });
+      }
+
+      walk.onProgress.forEach(function (fn) {
+        fn();
+      });
+    }
+
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", apply);
+    window.addEventListener("load", apply);
+    apply();
+
+    /* station links in the exit wall */
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest("[data-walk-to]");
+      if (!link) return;
+      var station = walk.stations.find(function (s) {
+        return s.id === link.getAttribute("data-walk-to");
+      });
+      if (!station) return;
+      event.preventDefault();
+      if (walk.horizontal) {
+        window.scrollTo({ top: station.yCentered, behavior: reduceMotion ? "auto" : "smooth" });
+      } else {
+        station.el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Event deck: a shallow 3D orbit; walking (and dwelling) spins it.    */
   /* ------------------------------------------------------------------ */
 
   function setupOrbit(orbit) {
@@ -102,7 +301,7 @@
     var prev = orbit.querySelector("[data-orbit-prev]");
     var next = orbit.querySelector("[data-orbit-next]");
 
-    if (!stage || cards.length < 2) return;
+    if (!stage || cards.length < 2) return { setProgress: function () {} };
 
     var total = cards.length;
     var pos = 0;
@@ -115,40 +314,7 @@
     var velocity = 0;
     var dragged = 0;
     var suppressClick = false;
-    var visible = false;
     var lastActive = -1;
-
-    var section = orbit.closest(".events");
-    var pinned = false;
-
-    function setPinHeight() {
-      if (!pinned) return;
-      var stepVh = window.innerWidth < 760 ? 55 : 78;
-      section.style.setProperty(
-        "--pin-h",
-        "calc(100vh + " + (total - 1) * stepVh + "vh)"
-      );
-    }
-
-    function enablePin() {
-      if (!section || reduceMotion || pinned) return;
-      pinned = true;
-      section.classList.add("is-pinned");
-      setPinHeight();
-    }
-
-    function updateFromScroll() {
-      if (!pinned) return;
-      var rect = section.getBoundingClientRect();
-      if (rect.bottom < -40 || rect.top > window.innerHeight + 40) return;
-      var span = rect.height - window.innerHeight;
-      var progress = Math.min(1, Math.max(0, span > 0 ? -rect.top / span : 0));
-      stopAnimation();
-      pos = progress * (total - 1);
-      render();
-    }
-
-    window.addEventListener("scroll", updateFromScroll, { passive: true });
 
     function wrap(offset) {
       var half = total / 2;
@@ -292,7 +458,6 @@
       lastTime = performance.now();
       velocity = 0;
       dragged = 0;
-      orbit.classList.add("is-dragging");
       if (stage.setPointerCapture) {
         try {
           stage.setPointerCapture(event.pointerId);
@@ -322,7 +487,6 @@
     function release() {
       if (!dragging) return;
       dragging = false;
-      orbit.classList.remove("is-dragging");
 
       if (dragged > 6) {
         suppressClick = true;
@@ -336,9 +500,6 @@
 
     stage.addEventListener("pointerup", release);
     stage.addEventListener("pointercancel", release);
-    stage.addEventListener("pointerleave", function (event) {
-      if (dragging && event.pointerType === "mouse" && event.buttons === 0) release();
-    });
 
     stage.addEventListener(
       "click",
@@ -374,59 +535,31 @@
       }
     });
 
-    if ("IntersectionObserver" in window) {
-      var observer = new IntersectionObserver(
-        function (entries) {
-          visible = entries[0].isIntersecting;
-        },
-        { threshold: 0.12 }
-      );
-      observer.observe(orbit);
-    }
+    window.addEventListener("resize", render, { passive: true });
+    render();
 
-    if (!reduceMotion && !pinned) {
-      setInterval(function () {
-        if (
-          !visible ||
-          dragging ||
-          document.hidden ||
-          orbit.matches(":hover") ||
-          orbit.contains(document.activeElement)
-        ) {
-          return;
-        }
-        stepBy(1);
-      }, 7200);
-    }
-
-    window.addEventListener(
-      "resize",
-      function () {
-        setPinHeight();
-        updateFromScroll();
+    return {
+      setProgress: function (progress) {
+        if (dragging) return;
+        stopAnimation();
+        pos = progress * (total - 1);
         render();
       },
-      { passive: true }
-    );
-    enablePin();
-    updateFromScroll();
-    render();
+    };
   }
 
   /* ------------------------------------------------------------------ */
-  /* Member columns: alternate directions as the section passes through. */
+  /* Roster wall: bento columns drift against each other as you pass.    */
   /* ------------------------------------------------------------------ */
 
   function setupBento(bento) {
     var columns = Array.prototype.slice.call(bento.querySelectorAll("[data-bento-col]"));
-    var section = bento.closest(".members");
-    var pin = section ? section.querySelector(".members-pin") : null;
-    if (!columns.length || !section || !pin) return;
+    var station = bento.closest(".station-roster");
+    if (!columns.length || !station) return { setProgress: function () {}, layout: function () {} };
 
-    var pinned = false;
     var metrics = [];
     var amplitude = 280;
-    var fadeStart = 0.72;
+    var ready = false;
 
     function measure() {
       metrics = columns.map(function (column) {
@@ -434,14 +567,17 @@
       });
     }
 
-    function layoutPinned() {
+    function layout() {
       columns.forEach(function (column) {
         column.style.marginTop = "";
+        if (!walk.horizontal) {
+          column.style.transform = "";
+        }
       });
       measure();
+      if (!walk.horizontal || reduceMotion) return;
 
-      var head = pin.querySelector(".wrap");
-      var available = pin.clientHeight - head.offsetHeight - 12;
+      var available = station.clientHeight - 24;
       var slack = Math.min.apply(
         null,
         metrics.map(function (metric) {
@@ -454,72 +590,23 @@
         var offset = Math.round((available - metrics[index].height) / 2);
         column.style.marginTop = offset + "px";
       });
+      ready = true;
     }
 
-    function setPinHeight() {
-      var stepVh = window.innerWidth < 760 ? 140 : 200;
-      var handoffVh = Math.round(stepVh * 0.3);
-      section.style.setProperty("--pin-h", "calc(100vh + " + stepVh + "vh)");
-      section.style.setProperty("--handoff", handoffVh + "vh");
-    }
-
-    function enablePin() {
-      if (reduceMotion || pinned || window.innerWidth < 760) return;
-      pinned = true;
-      section.classList.add("is-pinned");
-      setPinHeight();
-      layoutPinned();
-    }
-
-    function updateFromScroll() {
-      if (!pinned) {
-        columns.forEach(function (column) {
-          column.style.transform = "";
-        });
-        return;
-      }
-
-      var rect = section.getBoundingClientRect();
-      var span = rect.height - window.innerHeight;
-      var progress = Math.min(1, Math.max(0, span > 0 ? -rect.top / span : 0));
-
-      if (progress >= fadeStart) {
-        var tail = (progress - fadeStart) / (1 - fadeStart);
-        pin.style.opacity = (1 - tail).toFixed(3);
-        pin.classList.add("is-fading");
-      } else {
-        pin.style.opacity = "1";
-        pin.classList.remove("is-fading");
-      }
-
+    function setProgress(progress) {
+      if (!ready || reduceMotion) return;
       columns.forEach(function (column, index) {
         var shift = (progress - 0.5) * 2 * amplitude * metrics[index].direction;
         column.style.transform = "translate3d(0, " + shift.toFixed(1) + "px, 0)";
       });
     }
 
-    window.addEventListener(
-      "scroll",
-      function () {
-        updateFromScroll();
-      },
-      { passive: true }
-    );
+    window.addEventListener("resize", layout, { passive: true });
 
-    window.addEventListener(
-      "resize",
-      function () {
-        if (pinned) {
-          setPinHeight();
-          layoutPinned();
-        }
-        updateFromScroll();
-      },
-      { passive: true }
-    );
-
-    enablePin();
-    updateFromScroll();
+    return {
+      setProgress: setProgress,
+      layout: layout,
+    };
   }
 
   /* ------------------------------------------------------------------ */
@@ -569,6 +656,163 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Ground: a canvas dot floor you disturb as you walk.                 */
+  /* ------------------------------------------------------------------ */
+
+  function setupGround() {
+    var canvas = document.getElementById("ground");
+    if (!canvas) return;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    var spacing = 26;
+    var margin = 44;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var W = 0;
+    var H = 0;
+    var cols = 0;
+    var rows = 0;
+    var dots = [];
+    var pointer = { x: -9999, y: -9999, active: false };
+    var tint = STATION_TINTS[0].slice();
+    var running = false;
+
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.width = W + "px";
+      canvas.style.height = H + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = Math.ceil((W + margin * 2) / spacing);
+      rows = Math.ceil((H + margin * 2) / spacing);
+      dots = [];
+      for (var j = 0; j < rows; j++) {
+        for (var i = 0; i < cols; i++) {
+          dots.push({ i: i, j: j, ox: 0, oy: 0, vx: 0, vy: 0 });
+        }
+      }
+      if (reduceMotion) drawStatic();
+    }
+
+    function dotScreen(dot) {
+      var shift = walk.scrollY * 0.15;
+      if (walk.horizontal) {
+        var spanX = W + margin * 2;
+        var x = ((((dot.i * spacing - shift) % spanX) + spanX) % spanX) - margin;
+        return { x: x, y: dot.j * spacing - margin };
+      }
+      var spanY = H + margin * 2;
+      var y = ((((dot.j * spacing - shift) % spanY) + spanY) % spanY) - margin;
+      return { x: dot.i * spacing - margin, y: y };
+    }
+
+    function physics(dot, sx, sy) {
+      dot.vx += -dot.ox * 0.045;
+      dot.vy += -dot.oy * 0.045;
+      dot.vx *= 0.86;
+      dot.vy *= 0.86;
+      dot.ox += dot.vx;
+      dot.oy += dot.vy;
+
+      if (pointer.active) {
+        var dx = sx - pointer.x;
+        var dy = sy - pointer.y;
+        var d2 = dx * dx + dy * dy;
+        var r = 110;
+        if (d2 < r * r && d2 > 0.01) {
+          var d = Math.sqrt(d2);
+          var force = (1 - d / r) * 3.2;
+          dot.vx += (dx / d) * force;
+          dot.vy += (dy / d) * force;
+        }
+      }
+    }
+
+    function updateTint() {
+      var stations = walk.stations;
+      if (stations.length < 2) return;
+      var frac = 0;
+      if (walk.horizontal) {
+        frac = walk.total > 0 ? Math.min(1, Math.max(0, walk.scrollY / walk.total)) : 0;
+      } else {
+        var docMax = document.documentElement.scrollHeight - window.innerHeight;
+        frac = docMax > 0 ? Math.min(1, Math.max(0, walk.scrollY / docMax)) : 0;
+      }
+      var f = frac * (stations.length - 1);
+      var i0 = Math.min(stations.length - 2, Math.floor(f));
+      var t = f - i0;
+      var from = STATION_TINTS[i0] || STATION_TINTS[0];
+      var to = STATION_TINTS[i0 + 1] || from;
+      tint = [
+        from[0] + (to[0] - from[0]) * t,
+        from[1] + (to[1] - from[1]) * t,
+        from[2] + (to[2] - from[2]) * t,
+      ];
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      var color = "rgba(" + Math.round(tint[0]) + "," + Math.round(tint[1]) + "," + Math.round(tint[2]) + ",0.5)";
+
+      for (var k = 0; k < dots.length; k++) {
+        var dot = dots[k];
+        var s = dotScreen(dot);
+        physics(dot, s.x, s.y);
+        var x = s.x + dot.ox;
+        var y = s.y + dot.oy;
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawStatic() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "rgba(140, 164, 155, 0.5)";
+      for (var j = 0; j < rows; j++) {
+        for (var i = 0; i < cols; i++) {
+          ctx.beginPath();
+          ctx.arc(i * spacing - margin, j * spacing - margin, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function loop() {
+      if (!document.documentElement.classList.contains("intro-pending")) {
+        walk.vel *= 0.82; /* decay between scroll events */
+        updateTint();
+        draw();
+      }
+      if (running) requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("resize", resize);
+    window.addEventListener(
+      "pointermove",
+      function (event) {
+        pointer.x = event.clientX;
+        pointer.y = event.clientY;
+        pointer.active = true;
+      },
+      { passive: true }
+    );
+    window.addEventListener("pointerleave", function () {
+      pointer.active = false;
+    });
+
+    resize();
+    if (reduceMotion) return;
+
+    running = true;
+    requestAnimationFrame(loop);
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Boot                                                               */
   /* ------------------------------------------------------------------ */
 
@@ -576,14 +820,45 @@
 
   function bootSite() {
     if (booted) return;
-    var orbit = document.querySelector("[data-orbit]");
-    if (!orbit) return;
+    var track = document.getElementById("track");
+    if (!track) return;
+    /* wait for the full walk: all six stations must exist */
+    if (track.querySelectorAll(".station").length < 6) return;
     booted = true;
-    setupOrbit(orbit);
 
-    var bento = document.querySelector("[data-bento]");
-    if (bento) setupBento(bento);
+    setupCorridor();
     setupBios();
+
+    var orbitEl = document.querySelector("[data-orbit]");
+    var deckStation = orbitEl ? orbitEl.closest(".station") : null;
+    var deck = orbitEl ? setupOrbit(orbitEl) : null;
+
+    if (deck && deckStation) {
+      walk.onProgress.push(function () {
+        var station = walk.stations.find(function (s) {
+          return s.el === deckStation;
+        });
+        if (station) deck.setProgress(station.progress);
+      });
+    }
+
+    var bentoEl = document.querySelector("[data-bento]");
+    if (bentoEl) {
+      var roster = setupBento(bentoEl);
+      var rosterStation = bentoEl.closest(".station");
+      walk.onProgress.push(function () {
+        var station = walk.stations.find(function (s) {
+          return s.el === rosterStation;
+        });
+        if (station) roster.setProgress(station.progress);
+      });
+      roster.layout();
+      window.addEventListener("load", function () {
+        roster.layout();
+      });
+    }
+
+    setupGround();
   }
 
   function watchForSite() {

@@ -14,18 +14,13 @@ fn art_mark(slug: &str) -> &'static str {
 #[component]
 pub fn Events() -> impl IntoView {
     view! {
-        <section id="events" class="events">
-            <div class="events-pin">
-                <div class="wrap">
-                    <header class="section-head section-head--dark">
-                        <h2>"Events"</h2>
-                        <p>"Four events run so far. Scrolling here moves through them one by one."</p>
-                    </header>
-                </div>
+        <section id="events" class="station station-deck">
+            <div class="deck-head wrap">
+                <p class="mono deck-kicker">"Events. Drag the deck, or keep walking."</p>
+            </div>
 
-                <div class="orbit" data-orbit>
+            <div class="orbit" data-orbit>
                 <div class="orbit-stage" data-orbit-stage>
-                    <div class="orbit-ring" aria-hidden="true"></div>
                     <ul class="orbit-cards">
                         {EVENTS
                             .iter()
@@ -110,7 +105,6 @@ pub fn Events() -> impl IntoView {
                     </button>
                 </div>
             </div>
-        </div>
         </section>
     }
 }

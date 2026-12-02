@@ -1,11 +1,6 @@
-pub mod about;
 pub mod accomplishments;
-pub mod activities;
+pub mod desk;
 pub mod events;
 pub mod footer;
 pub mod hero;
-pub mod join;
 pub mod members;
-pub mod mission;
-pub mod requirements;
-pub mod values;

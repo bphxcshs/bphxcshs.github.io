@@ -73,8 +73,16 @@ fn intro_html() -> String {
     )
 }
 
+fn asset_version() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 pub fn index_html() -> String {
     let mut html = String::new();
+    let v = asset_version();
     let _ = write!(
         html,
         r#"<!doctype html>
@@ -86,17 +94,23 @@ pub fn index_html() -> String {
 <meta name="description" content="BASIS Phoenix Computer Science Honor Society" />
 <title>CSHS | Basis Phoenix</title>
 {FONT_LINKS}
-<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="style.css?v={v}" />
 {INTRO_BOOT}
 </head>
 <body class="home">
+<canvas id="ground" aria-hidden="true"></canvas>
 <noscript>This site requires JavaScript.</noscript>
 {intro}
+<div class="walk-ruler" id="walk-ruler" aria-hidden="true">
+<span class="walk-ruler-pos" id="walk-pos">01 / 06</span>
+<span class="walk-ruler-name" id="walk-name">Arrival</span>
+<span class="walk-ruler-line"><i id="walk-line"></i></span>
+</div>
 <script type="module">
-  import init from "./pkg/site.js";
+  import init from "./pkg/site.js?v={v}";
   init().catch(console.error);
 </script>
-<script src="main.js" defer></script>
+<script src="main.js?v={v}" defer></script>
 </body>
 </html>
 "#,
@@ -146,7 +160,7 @@ pub fn event_html(event: &Event) -> String {
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <meta name="description" content="{}" />
 <title>{} | BASIS Phoenix CSHS</title>
-<link rel="stylesheet" href="../../style.css" />
+<link rel="stylesheet" href="../../style.css?v=2" />
 </head>
 <body class="event-body">
 <header class="site-head">
