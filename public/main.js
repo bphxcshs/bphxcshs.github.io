@@ -53,7 +53,7 @@
 
   /* stations that freeze the walk and cycle their content on scroll,
      with dwell length in viewport heights */
-  var DWELL_VH = { events: 1.9, members: 1.5 };
+  var DWELL_VH = { events: 1.9, members: 2.2 };
 
   /* ------------------------------------------------------------------ */
   /* Opening sequence: the chapter name held fixed while code syntax in  */
@@ -205,11 +205,15 @@
         var off = station.el.offsetLeft - deckOff;
         if (i > 0) {
           var prevOff = walk.stations[i - 1].el.offsetLeft - deckOff;
-          segs.push({ y0: c, y1: c + (off - prevOff), p0: prevOff, p1: off, dwell: null });
-          c += off - prevOff;
+          /* integer segment lengths: fractional scroll spans (100vw stations,
+             vh-fraction dwells) floor away in layout and leave maxScroll one
+             pixel short of the wrap point, which kills the loop entirely */
+          var span = Math.round(off - prevOff);
+          segs.push({ y0: c, y1: c + span, p0: prevOff, p1: off, dwell: null });
+          c += span;
         }
         station.yCentered = corridorStart + entryLen + c;
-        var dwell = DWELL_VH[station.id] ? DWELL_VH[station.id] * vh : 0;
+        var dwell = DWELL_VH[station.id] ? Math.round(DWELL_VH[station.id] * vh) : 0;
         if (dwell > 0) {
           segs.push({ y0: c, y1: c + dwell, p0: off, p1: off, dwell: station });
           c += dwell;
@@ -217,11 +221,17 @@
       });
 
       corridorEnd = corridorStart + entryLen + c;
-      /* zone B: the hero rises over the exit for 1vh. The moment it fully
-         covers the screen it is pixel-identical to the top of the page, so
-         the wrap to y 0 is invisible — that instant IS the loop seam. */
-      wrapAt = corridorEnd + vh;
-      spacer.style.height = corridorEnd - corridorStart + vh + "px";
+      /* zone B: the hero rises over the exit and then keeps 120px of slack
+         below the viewport (its CSS height carries the same margin). The
+         moment it fully covers the screen it is pixel-identical to the top
+         of the page, so the wrap to y 0 is invisible — that instant IS the
+         loop seam. The slack guarantees max scroll sits PAST the wrap point
+         even when the browser rounds zone heights or hides a URL bar delta,
+         so the wrap event always has room to fire. */
+      var zoneB = document.querySelector(".vzone-b");
+      var seamLen = zoneB && zoneB.offsetHeight > 0 ? zoneB.offsetHeight : vh;
+      wrapAt = corridorEnd + seamLen;
+      spacer.style.height = corridorEnd - corridorStart + seamLen + "px";
     }
 
     function mapCorridor(c) {
@@ -665,7 +675,6 @@
     if (!columns.length || !station) return { setProgress: function () {}, layout: function () {} };
 
     var metrics = [];
-    var amplitude = 280;
     var ready = false;
     var quickTos = [];
 
@@ -686,13 +695,12 @@
       if (!walk.horizontal || reduceMotion) return;
 
       var available = station.clientHeight - 24;
-      var slack = Math.min.apply(
-        null,
-        metrics.map(function (metric) {
-          return metric.height - available;
-        })
-      );
-      amplitude = Math.max(140, Math.min(340, slack / 2));
+
+      /* Per-column drift: each column travels exactly its own overflow,
+         so every tile passes through the viewport once per dwell. */
+      metrics.forEach(function (metric) {
+        metric.amplitude = Math.max(0, (metric.height - available) / 2);
+      });
 
       /* Create quickTo setters for each column (recreated on layout) */
       quickTos = columns.map(function (column) {
@@ -709,7 +717,7 @@
     function setProgress(progress) {
       if (!ready || reduceMotion || !quickTos.length) return;
       columns.forEach(function (column, index) {
-        var shift = (progress - 0.5) * 2 * amplitude * metrics[index].direction;
+        var shift = (progress - 0.5) * 2 * metrics[index].amplitude * metrics[index].direction;
         quickTos[index](shift);
       });
     }

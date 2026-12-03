@@ -190,8 +190,11 @@ body.corridor-on .station-ledger {
   height: 100svh;
 }
 
+/* zone B runs 120px past the viewport: it is the corridor's loop seam, and
+   the slack keeps the page scrollable a little past the wrap point so the
+   wrap event always fires, on any viewport rounding or URL-bar state */
 .vzone-b {
-  height: 100svh;
+  height: calc(100vh + 120px);
 }
 
 /* zone B only exists as the corridor's loop seam */
@@ -1329,7 +1332,9 @@ html.intro-pending .walk-ruler {
 }
 
 /* The phrase is static markup; pre/post swap per language and hug it
-   from both sides so the name never moves. */
+   from both sides so the name never moves. Side cells size to their
+   content and anchor outward, so a long prefix spills into the margin
+   instead of over the phrase. */
 .intro-pre,
 .intro-post,
 .intro-phrase {
@@ -1337,11 +1342,13 @@ html.intro-pending .walk-ruler {
 }
 
 .intro-pre {
-  text-align: right;
+  justify-self: end;
+  width: max-content;
 }
 
 .intro-post {
-  text-align: left;
+  justify-self: start;
+  width: max-content;
 }
 
 .intro-phrase {
