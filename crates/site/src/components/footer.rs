@@ -14,7 +14,7 @@ pub fn Footer() -> impl IntoView {
                     <a href="#events" data-walk-to="events">"Events"</a>
                     <a href="#members" data-walk-to="members">"Members"</a>
                     <a href="#accomplishments" data-walk-to="accomplishments">"Accomplishments"</a>
-                    <a href="#desk" data-walk-to="desk">"The desk"</a>
+                    <a href="#desk" data-walk-to="desk">"Why join"</a>
                 </nav>
                 <div class="footer-meta">
                     <p>"© 2024–2026 BASIS Phoenix Computer Science Honor Society"</p>

@@ -171,6 +171,38 @@ body.corridor-on .station-ledger {
   width: 175vw;
 }
 
+/* vertical hero zones: normal flow, alternating with the corridor.
+   both are opaque so the fixed track can sit underneath — zone A reveals
+   the event deck as it scrolls away; zone B rises over the exit wall. */
+.vzone {
+  position: relative;
+}
+
+.vzone-a,
+.vzone-b {
+  z-index: 2;
+  background-color: var(--paper);
+  background-image: radial-gradient(circle at 1px 1px, rgba(140, 164, 155, 0.5) 1px, transparent 1.2px);
+  background-size: 26px 26px;
+}
+
+.vzone-a {
+  height: 100svh;
+}
+
+.vzone-b {
+  height: 100svh;
+}
+
+/* zone B only exists as the corridor's loop seam */
+body:not(.corridor-on) .vzone-b {
+  display: none;
+}
+
+.vzone .arrival-grid {
+  height: 100svh;
+}
+
 /* walk ruler — bottom edge, blend so it reads on paper and ink */
 .walk-ruler {
   display: none;
@@ -189,7 +221,7 @@ body.corridor-on .station-ledger {
   pointer-events: none;
 }
 
-body.corridor-on .walk-ruler {
+body.walk-active .walk-ruler {
   display: flex;
 }
 
@@ -216,18 +248,13 @@ body.corridor-on .walk-ruler {
 }
 
 /* ------------------------------------------------------------------ */
-/* Station: Arrival                                                    */
+/* Station: Arrival (also the vertical hero zones)                     */
 /* ------------------------------------------------------------------ */
-
-.station-arrival {
-  background: transparent;
-}
 
 .arrival-grid {
   height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.75fr);
-  gap: clamp(32px, 5vw, 90px);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   padding: clamp(24px, 4vh, 56px) var(--gutter);
 }
@@ -278,46 +305,6 @@ body.corridor-on .walk-ruler {
   overflow-wrap: anywhere;
 }
 
-.arrival-side {
-  padding-top: 14px;
-  border-top: 1px solid var(--ink);
-}
-
-.arrival-side-title {
-  margin-bottom: 12px;
-  font-size: clamp(1.4rem, 1.8vw, 1.9rem);
-  line-height: 1;
-  letter-spacing: -0.015em;
-}
-
-.arrival-side-body {
-  font-size: 15.5px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.hero-meta {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px 20px;
-  margin-top: clamp(20px, 3.4vh, 34px);
-  padding-top: 14px;
-  border-top: 1px solid var(--rule);
-}
-
-.hero-meta dt {
-  margin-bottom: 2px;
-  font-family: var(--mono);
-  font-size: 9.5px;
-  color: var(--ink-3);
-}
-
-.hero-meta dd {
-  margin: 0;
-  font-size: clamp(16px, 1.4vw, 20px);
-  line-height: 1.1;
-}
-
 .arrival-hint {
   margin-top: clamp(18px, 3vh, 30px);
   font-size: 9.5px;
@@ -338,10 +325,6 @@ body.corridor-on .walk-ruler {
 .deck-kicker {
   font-size: 10px;
   color: var(--sage);
-}
-
-.deck-head {
-  padding-top: clamp(20px, 3.4vh, 40px);
 }
 
 .orbit {
@@ -1529,14 +1512,17 @@ html.intro-pending .walk-ruler {
     overflow-x: clip;
   }
 
-  .station-arrival,
-  .station-deck,
-  .station-roster,
-  .station-ledger,
-  .station-desk,
-  .station-exit {
-    min-height: auto;
+  .vzone-a {
     height: auto;
+  }
+
+  .vzone-b {
+    display: none;
+  }
+
+  .vzone .arrival-grid {
+    height: auto;
+    padding-block: clamp(48px, 8vh, 80px);
   }
 
   .station-deck,
@@ -1552,14 +1538,6 @@ html.intro-pending .walk-ruler {
 
   .hero-name {
     font-size: clamp(2.7rem, 12vw, 5rem);
-  }
-
-  .hero-meta {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .deck-head {
-    padding-top: clamp(40px, 8vh, 72px);
   }
 
   .orbit-stage {

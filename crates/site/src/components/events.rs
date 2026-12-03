@@ -15,10 +15,6 @@ fn art_mark(slug: &str) -> &'static str {
 pub fn Events() -> impl IntoView {
     view! {
         <section id="events" class="station station-deck">
-            <div class="deck-head wrap">
-                <p class="mono deck-kicker">"Events. Drag the deck, or keep walking."</p>
-            </div>
-
             <div class="orbit" data-orbit>
                 <div class="orbit-stage" data-orbit-stage>
                     <ul class="orbit-cards">

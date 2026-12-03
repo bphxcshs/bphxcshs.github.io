@@ -6,7 +6,7 @@ pub fn Desk() -> impl IntoView {
         <section id="desk" class="station station-desk">
             <div class="desk-grid">
                 <div class="desk-thesis">
-                    <p class="mono deck-kicker">"The desk. What we're here for."</p>
+                    <p class="mono deck-kicker">"Why join, and what it takes."</p>
                     <p class="mission-statement">
                         "We want more students to get into computer science, do well in it, and use technology responsibly."
                     </p>

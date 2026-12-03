@@ -1,40 +1,43 @@
-/* BASIS Phoenix CSHS — intro, corridor walk, event deck, roster wall, canvas ground. */
+/* BASIS Phoenix CSHS — intro, alternating walk (vertical hero zones and a
+   horizontal corridor), event deck, roster wall, canvas ground. */
 (function () {
   "use strict";
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* Shared walk state. The whole homepage is one track: native scroll drives
-     leftward translation (desktop) or stays vertical (mobile / reduced motion).
-     Cycle stations freeze the walk (dwell) and let scroll run their content. */
+  /* Shared walk state. The page alternates: a vertical hero zone you scroll
+     down through, then a horizontal corridor whose stations cycle on scroll,
+     then a second hero zone that rises over the exit — and it wraps forever. */
   var walk = {
     horizontal: false,
     scrollY: 0,
     vel: 0,
     track: null,
     spacer: null,
+    vzoneA: null,
+    unwrapped: 0,
     stations: [],
     segments: [],
-    total: 0,
+    corridorStart: 0,
+    corridorLen: 1,
     onProgress: [],
   };
 
   var STATION_NAMES = {
-    home: "Arrival",
     events: "Events",
     members: "Members",
     accomplishments: "Accomplishments",
-    desk: "The desk",
+    desk: "Why join",
     exit: "Exit",
   };
 
   var STATION_TINTS = [
-    [140, 164, 155], /* sage */
-    [162, 140, 164], /* mauve */
-    [140, 164, 155], /* sage */
-    [147, 157, 153], /* sage-muted */
-    [156, 147, 157], /* mauve-muted */
-    [140, 164, 155], /* sage */
+    [140, 164, 155], /* sage — arrival / zone A */
+    [162, 140, 164], /* mauve — events */
+    [140, 164, 155], /* sage — members */
+    [147, 157, 153], /* sage-muted — accomplishments */
+    [156, 147, 157], /* mauve-muted — desk */
+    [140, 164, 155], /* sage — exit / loop point */
   ];
 
   /* stations that freeze the walk and cycle their content on scroll,
@@ -127,8 +130,8 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Corridor: native scroll drives the track. Walk segments move 1:1;   */
-  /* dwell segments hold a station centered while scroll cycles it.      */
+  /* The walk: vertical hero zones in normal flow; between them a fixed  */
+  /* horizontal track driven by the same scroll. Loop via scroll wrap.   */
   /* ------------------------------------------------------------------ */
 
   function progressOf(el, horizontal) {
@@ -146,10 +149,12 @@
   function setupCorridor() {
     var track = document.getElementById("track");
     var spacer = document.querySelector(".corridor-spacer");
-    if (!track || !spacer) return;
+    var vzoneA = document.querySelector(".vzone-a");
+    if (!track || !spacer || !vzoneA) return;
 
     walk.track = track;
     walk.spacer = spacer;
+    walk.vzoneA = vzoneA;
 
     walk.stations = Array.prototype.slice
       .call(track.querySelectorAll(".station"))
@@ -161,40 +166,51 @@
     var nameEl = document.getElementById("walk-name");
     var lineEl = document.getElementById("walk-line");
 
-    /* piecewise scroll map: walk segments (1:1) with dwell segments
-       inserted where a station freezes and cycles its content */
+    var corridorStart = 0; /* scroll y where the corridor entry begins */
+    var corridorEnd = 0; /* scroll y where zone B starts rising over the exit */
+    var entryLen = 0; /* scroll spent on the deck sweeping in */
+    var wrapAt = Infinity; /* scroll y where zone B is done and we wrap */
+    var unit = Infinity; /* scroll length of one loop unit */
+    var segs = []; /* corridor-internal walk/dwell segments */
+
     function buildMapping() {
       var vh = window.innerHeight;
-      var segs = [];
-      var y = 0;
+      corridorStart = vzoneA.offsetHeight;
+      entryLen = 0; /* no sweep: the deck sits under the hero zone, already in place */
+
+      var deckEl = track.querySelector(".station-deck");
+      var deckOff = deckEl ? deckEl.offsetLeft : 0;
+      var c = 0; /* corridor-internal scroll, after the entry slide */
+      segs = [];
+
       walk.stations.forEach(function (station, i) {
-        var off = station.el.offsetLeft;
-        var dwell = DWELL_VH[station.id] ? DWELL_VH[station.id] * vh : 0;
-        if (dwell > 0 && i > 0) {
-          segs.push({ y0: y, y1: y + dwell, p0: off, p1: off, dwell: station });
-          station.yCentered = y;
-          y += dwell;
-        } else {
-          station.yCentered = y;
+        var off = station.el.offsetLeft - deckOff;
+        if (i > 0) {
+          var prevOff = walk.stations[i - 1].el.offsetLeft - deckOff;
+          segs.push({ y0: c, y1: c + (off - prevOff), p0: prevOff, p1: off, dwell: null });
+          c += off - prevOff;
         }
-        if (i < walk.stations.length - 1) {
-          var nextOff = walk.stations[i + 1].el.offsetLeft;
-          segs.push({ y0: y, y1: y + (nextOff - off), p0: off, p1: nextOff, dwell: null });
-          y += nextOff - off;
-        } else {
-          walk.total = y;
+        station.yCentered = corridorStart + entryLen + c;
+        var dwell = DWELL_VH[station.id] ? DWELL_VH[station.id] * vh : 0;
+        if (dwell > 0) {
+          segs.push({ y0: c, y1: c + dwell, p0: off, p1: off, dwell: station });
+          c += dwell;
         }
       });
-      walk.segments = segs;
-      spacer.style.height = y + vh + "px";
+
+      corridorEnd = corridorStart + entryLen + c;
+      /* zone B: the hero rises over the exit for 1vh. The moment it fully
+         covers the screen it is pixel-identical to the top of the page, so
+         the wrap to y 0 is invisible — that instant IS the loop seam. */
+      wrapAt = corridorEnd + vh;
+      spacer.style.height = corridorEnd - corridorStart + vh + "px";
     }
 
-    function mapScroll(y) {
-      var segs = walk.segments;
+    function mapCorridor(c) {
       for (var i = 0; i < segs.length; i++) {
         var s = segs[i];
-        if (y <= s.y1 || i === segs.length - 1) {
-          var t = s.y1 > s.y0 ? Math.min(1, Math.max(0, (y - s.y0) / (s.y1 - s.y0))) : 0;
+        if (c <= s.y1 || i === segs.length - 1) {
+          var t = s.y1 > s.y0 ? Math.min(1, Math.max(0, (c - s.y0) / (s.y1 - s.y0))) : 0;
           return { p: s.p0 + (s.p1 - s.p0) * t, dwell: s.dwell, t: t };
         }
       }
@@ -204,58 +220,76 @@
     function apply() {
       walk.horizontal = !reduceMotion && window.innerWidth >= 900;
       document.body.classList.toggle("corridor-on", walk.horizontal);
-      track.style.transform = "";
       if (walk.horizontal) {
         buildMapping();
       } else {
         spacer.style.height = "";
+        track.style.transform = "";
       }
       update();
     }
 
     function update() {
       var y = window.scrollY;
-      walk.vel = y - walk.scrollY;
+      var delta = y - walk.scrollY;
+      /* the dot floor tracks true travel so the parallax never jumps at wraps */
+      walk.unwrapped += delta;
+      walk.vel = delta;
       walk.scrollY = y;
 
       if (walk.horizontal) {
-        var m = mapScroll(y);
-        track.style.transform = "translate3d(" + (-m.p).toFixed(1) + "px, 0, 0)";
-
-        if (lineEl) {
-          var frac = walk.total > 0 ? Math.min(1, y / walk.total) : 0;
-          lineEl.style.width = (frac * 100).toFixed(2) + "%";
+        /* loop: at the seam the screen holds the hero, identical to the top
+           of the page — wrap there and the cut cannot be seen */
+        if (y >= wrapAt) {
+          y = y % Math.max(1, wrapAt);
+          window.scrollTo({ top: y, behavior: "instant" });
+          walk.scrollY = y;
         }
 
-        var center = m.p + window.innerWidth / 2;
-        var current = walk.stations[0];
-        for (var i = 0; i < walk.stations.length; i++) {
-          var off = walk.stations[i].el.offsetLeft;
-          if (center < off + window.innerWidth) {
-            current = walk.stations[i];
-            break;
-          }
-        }
+        var inCorridor = y >= corridorStart && y <= corridorEnd;
+        document.body.classList.toggle("walk-active", inCorridor);
 
-        walk.stations.forEach(function (station) {
-          if (m.dwell === station) {
-            station.progress = m.t;
-          } else {
-            var sOff = station.el.offsetLeft;
-            if (m.p < sOff - 1) station.progress = 0;
-            else if (m.p > sOff + 1) station.progress = 1;
-            /* exactly at the boundary: keep the previous state */
-          }
-        });
+        if (y < corridorStart) {
+          /* vertical zone A: the deck waits underneath at tx 0 and is
+             revealed as the opaque hero scrolls away */
+          track.style.transform = "translate3d(0, 0, 0)";
+          walk.stations.forEach(function (station) {
+            station.progress = 0;
+          });
+        } else {
+          var py = y - corridorStart;
+          var m = mapCorridor(py - entryLen);
+          var tx = -m.p;
+          walk.stations.forEach(function (station) {
+            if (m.dwell === station) {
+              station.progress = m.t;
+            } else {
+              var deckOff = (track.querySelector(".station-deck") || station.el).offsetLeft;
+              var sOff = station.el.offsetLeft - deckOff;
+              if (m.p < sOff - 1) station.progress = 0;
+              else if (m.p > sOff + 1) station.progress = 1;
+              /* at the boundary: keep the previous state */
+            }
+          });
+          track.style.transform = "translate3d(" + tx.toFixed(1) + "px, 0, 0)";
+        }
 
         if (posEl) {
           posEl.textContent =
-            String(walk.stations.indexOf(current) + 1).padStart(2, "0") +
+            String(currentIndex(y) + 1).padStart(2, "0") +
             " / " +
             String(walk.stations.length).padStart(2, "0");
         }
-        if (nameEl) nameEl.textContent = current.name;
+        if (nameEl) nameEl.textContent = currentStation(y).name;
+        if (lineEl) {
+          var frac = Math.min(
+            1,
+            Math.max(0, (y - corridorStart) / Math.max(1, corridorEnd - corridorStart))
+          );
+          lineEl.style.width = (frac * 100).toFixed(2) + "%";
+        }
       } else {
+        document.body.classList.remove("walk-active");
         walk.stations.forEach(function (station) {
           station.progress = progressOf(station.el, false);
         });
@@ -266,20 +300,67 @@
       });
     }
 
+    function currentIndex(y) {
+      if (y < corridorStart || y > corridorEnd) return 0;
+      var c = y - corridorStart - entryLen;
+      var best = 0;
+      for (var i = 0; i < segs.length; i++) {
+        if (c >= segs[i].y0) {
+          if (segs[i].dwell) {
+            best = walk.stations.indexOf(segs[i].dwell);
+          } else {
+            var p = segs[i].p0 + (segs[i].p1 - segs[i].p0) * Math.min(1, Math.max(0, (c - segs[i].y0) / Math.max(1, segs[i].y1 - segs[i].y0)));
+            for (var j = walk.stations.length - 1; j >= 0; j--) {
+              var off = walk.stations[j].el.offsetLeft - (track.querySelector(".station-deck") || walk.stations[0].el).offsetLeft;
+              if (p >= off - 1) {
+                best = j;
+                break;
+              }
+            }
+          }
+        }
+      }
+      return best;
+    }
+
+    function currentStation(y) {
+      return walk.stations[currentIndex(y)];
+    }
+
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", apply);
     window.addEventListener("load", apply);
     apply();
 
-    /* station links in the exit wall */
+    /* debug handle (harmless in production) */
+    window.__walk = walk;
+    window.__walkDebug = {
+      corridorStart: function () { return corridorStart; },
+      corridorEnd: function () { return corridorEnd; },
+      entryLen: function () { return entryLen; },
+      wrapAt: function () { return wrapAt; },
+      segs: function () { return segs; },
+      offsets: function () {
+        var deckEl = track.querySelector(".station-deck");
+        return walk.stations.map(function (s) {
+          return { id: s.id, off: s.el.offsetLeft - (deckEl ? deckEl.offsetLeft : 0), w: s.el.offsetWidth };
+        });
+      },
+    };
+
+    /* station links in the exit wall; Arrival returns to the hero zone */
     document.addEventListener("click", function (event) {
       var link = event.target.closest("[data-walk-to]");
       if (!link) return;
+      event.preventDefault();
+      if (link.getAttribute("data-walk-to") === "home") {
+        window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+        return;
+      }
       var station = walk.stations.find(function (s) {
         return s.id === link.getAttribute("data-walk-to");
       });
       if (!station) return;
-      event.preventDefault();
       if (walk.horizontal) {
         window.scrollTo({ top: station.yCentered, behavior: reduceMotion ? "auto" : "smooth" });
       } else {
@@ -697,7 +778,7 @@
     }
 
     function dotScreen(dot) {
-      var shift = walk.scrollY * 0.15;
+      var shift = walk.unwrapped * 0.15;
       if (walk.horizontal) {
         var spanX = W + margin * 2;
         var x = ((((dot.i * spacing - shift) % spanX) + spanX) % spanX) - margin;
@@ -731,24 +812,23 @@
     }
 
     function updateTint() {
-      var stations = walk.stations;
-      if (stations.length < 2) return;
-      var frac = 0;
+      /* sage at the hero zones, shifting through the corridor stations */
+      var t;
       if (walk.horizontal) {
-        frac = walk.total > 0 ? Math.min(1, Math.max(0, walk.scrollY / walk.total)) : 0;
+        t = Math.min(1, Math.max(0, (walk.scrollY - walk.corridorStart) / walk.corridorLen));
       } else {
         var docMax = document.documentElement.scrollHeight - window.innerHeight;
-        frac = docMax > 0 ? Math.min(1, Math.max(0, walk.scrollY / docMax)) : 0;
+        t = docMax > 0 ? Math.min(1, Math.max(0, walk.scrollY / docMax)) : 0;
       }
-      var f = frac * (stations.length - 1);
-      var i0 = Math.min(stations.length - 2, Math.floor(f));
-      var t = f - i0;
-      var from = STATION_TINTS[i0] || STATION_TINTS[0];
-      var to = STATION_TINTS[i0 + 1] || from;
+      var g = t * (STATION_TINTS.length - 1);
+      var i0 = Math.min(STATION_TINTS.length - 2, Math.floor(g));
+      var f = g - i0;
+      var from = STATION_TINTS[i0];
+      var to = STATION_TINTS[i0 + 1];
       tint = [
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t,
-        from[2] + (to[2] - from[2]) * t,
+        from[0] + (to[0] - from[0]) * f,
+        from[1] + (to[1] - from[1]) * f,
+        from[2] + (to[2] - from[2]) * f,
       ];
     }
 
@@ -822,8 +902,8 @@
     if (booted) return;
     var track = document.getElementById("track");
     if (!track) return;
-    /* wait for the full walk: all six stations must exist */
-    if (track.querySelectorAll(".station").length < 6) return;
+    /* wait for the full corridor: all five stations must exist */
+    if (track.querySelectorAll(".station").length < 5) return;
     booted = true;
 
     setupCorridor();

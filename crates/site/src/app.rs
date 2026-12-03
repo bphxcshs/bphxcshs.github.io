@@ -12,9 +12,14 @@ pub fn App() -> impl IntoView {
     view! {
         <div id="site" class="site">
             <main>
-                <div class="corridor-spacer" aria-hidden="true"></div>
-                <div class="corridor-track" id="track">
+                <section id="home" class="vzone vzone-a">
                     <Hero />
+                </section>
+                <div class="corridor-spacer" data-corridor-spacer></div>
+                <section class="vzone vzone-b">
+                    <Hero />
+                </section>
+                <div class="corridor-track" id="track">
                     <Events />
                     <Members />
                     <Accomplishments />

@@ -108,7 +108,7 @@ pub fn index_html() -> String {
 </div>
 <script type="module">
   import init from "./pkg/site.js?v={v}";
-  init().catch(console.error);
+  init({{ module_or_path: "./pkg/site_bg.wasm?v={v}" }}).catch(console.error);
 </script>
 <script src="main.js?v={v}" defer></script>
 </body>
@@ -212,9 +212,9 @@ pub fn event_html(event: &Event) -> String {
                 let _ = writeln!(html, "<h2>{}</h2>", escape(heading));
                 html.push_str("<div class=\"event-card-grid\">\n");
                 for card in *items {
-                    let _ = write!(
+                    let _ = writeln!(
                         html,
-                        "<article><h3>{}</h3><p>{}</p></article>\n",
+                        "<article><h3>{}</h3><p>{}</p></article>",
                         escape(card.title),
                         escape(card.body)
                     );
