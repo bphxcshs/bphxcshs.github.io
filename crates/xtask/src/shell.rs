@@ -106,6 +106,8 @@ pub fn index_html() -> String {
 <span class="walk-ruler-name" id="walk-name">Arrival</span>
 <span class="walk-ruler-line"><i id="walk-line"></i></span>
 </div>
+    <script src="vendor/gsap.min.js?v={v}" defer></script>
+    <script src="vendor/ScrollTrigger.min.js?v={v}" defer></script>
 <script type="module">
   import init from "./pkg/site.js?v={v}";
   init({{ module_or_path: "./pkg/site_bg.wasm?v={v}" }}).catch(console.error);

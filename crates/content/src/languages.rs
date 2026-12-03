@@ -8,7 +8,7 @@ pub struct Language {
     pub name: &'static str,
 }
 
-pub const LANGUAGES: [Language; 38] = [
+pub const LANGUAGES: [Language; 37] = [
     Language {
         code: "print(\"Hello World!\")",
         comment_start: "\"\"\" ",
@@ -230,11 +230,5 @@ pub const LANGUAGES: [Language; 38] = [
         comment_start: "%{ ",
         comment_end: " %}",
         name: "MATLAB",
-    },
-    Language {
-        code: "PRINT \"Hello World!\"",
-        comment_start: "REM ",
-        comment_end: " REM",
-        name: "BASIC",
     },
 ];

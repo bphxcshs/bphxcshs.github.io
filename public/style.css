@@ -281,30 +281,6 @@ body.walk-active .walk-ruler {
   color: var(--ink-2);
 }
 
-.hero-closing {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: baseline;
-  margin-top: clamp(18px, 3vh, 30px);
-  padding-top: 14px;
-  border-top: 1px solid var(--rule);
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-3);
-}
-
-.hero-closing .mono {
-  color: var(--mauve-muted);
-}
-
-.hero-closing code {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-
 .arrival-hint {
   margin-top: clamp(18px, 3vh, 30px);
   font-size: 9.5px;

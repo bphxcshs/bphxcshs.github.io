@@ -3,7 +3,18 @@
 (function () {
   "use strict";
 
-  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* GSAP + ScrollTrigger are loaded via defer scripts in the HTML shell */
+  if (window.gsap && window.ScrollTrigger) {
+    gsap.registerPlugin(ScrollTrigger);
+  }
+
+  /* Reduced-motion handled centrally; update live if user toggles the setting */
+  var prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var reduceMotion = prefersReduced.matches;
+  prefersReduced.addEventListener("change", function (e) {
+    reduceMotion = e.matches;
+    /* The walk's apply() will re-evaluate on next scroll/resize */
+  });
 
   /* Shared walk state. The page alternates: a vertical hero zone you scroll
      down through, then a horizontal corridor whose stations cycle on scroll,
@@ -53,34 +64,9 @@
     var dataEl = document.getElementById("intro-data");
     var codeEl = document.getElementById("intro-code");
     var root = document.documentElement;
-    var finished = false;
-    var timers = [];
-
-    function clearTimers() {
-      timers.forEach(clearTimeout);
-      timers = [];
-    }
-
-    function finish() {
-      if (finished) return;
-      finished = true;
-      clearTimers();
-      if (window.__introFallback) {
-        clearTimeout(window.__introFallback);
-        window.__introFallback = null;
-      }
-
-      intro.classList.add("is-leaving");
-      root.classList.remove("intro-pending");
-      root.classList.add("intro-done");
-      var remove = setTimeout(function () {
-        if (intro.parentNode) intro.parentNode.removeChild(intro);
-      }, 1100);
-      timers.push(remove);
-    }
 
     if (!intro || !dataEl || !codeEl) {
-      if (intro) finish();
+      if (intro) finishIntro(intro, root);
       else {
         root.classList.remove("intro-pending");
         root.classList.add("intro-done");
@@ -88,45 +74,68 @@
       return;
     }
 
-    if (reduceMotion) {
-      finish();
-      return;
-    }
-
-    intro.addEventListener("pointerdown", finish);
-    intro.addEventListener("keydown", finish);
-
     var items;
     try {
       items = JSON.parse(dataEl.textContent);
     } catch (error) {
-      finish();
+      finishIntro(intro, root);
       return;
     }
     if (!items.length) {
-      finish();
+      finishIntro(intro, root);
       return;
     }
 
-    var index = 0;
-
-    function print() {
-      if (finished) return;
-      var item = items[index];
-      codeEl.textContent = item.code;
-
-      index += 1;
-      if (index >= items.length) {
-        finish();
-        return;
-      }
-
-      var progress = index / (items.length - 1);
-      var wait = 26 + 140 * Math.pow(1 - progress, 2.2);
-      timers.push(setTimeout(print, wait));
+    /* Reduced motion: skip animation, show final state immediately */
+    if (reduceMotion) {
+      codeEl.textContent = items[items.length - 1].code;
+      finishIntro(intro, root);
+      return;
     }
 
-    timers.push(setTimeout(print, 260));
+    /* Kill() fires no callbacks, so every exit path funnels through
+       finish(), which owns the teardown exactly once. */
+    var finished = false;
+    var tl = null;
+    var fallbackTimer = 0;
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (tl) tl.kill();
+      clearTimeout(fallbackTimer);
+      /* Exit on the full name, even when skipped mid-cycle */
+      codeEl.textContent = items[items.length - 1].code;
+      finishIntro(intro, root);
+    }
+
+    tl = gsap.timeline({ onComplete: finish });
+
+    items.forEach(function (item, i) {
+      var progress = i / Math.max(1, items.length - 1);
+      var wait = (26 + 140 * Math.pow(1 - progress, 2.2)) / 1000; /* seconds */
+      tl.set(codeEl, { textContent: item.code }, i === 0 ? 0 : "+=" + wait);
+    });
+
+    /* Click/key to skip */
+    intro.addEventListener("pointerdown", finish, { once: true });
+    intro.addEventListener("keydown", finish, { once: true });
+
+    /* Safety fallback */
+    fallbackTimer = setTimeout(finish, 15000);
+  }
+
+  function finishIntro(intro, root) {
+    if (window.__introFallback) {
+      clearTimeout(window.__introFallback);
+      window.__introFallback = null;
+    }
+    intro.classList.add("is-leaving");
+    root.classList.remove("intro-pending");
+    root.classList.add("intro-done");
+    setTimeout(function () {
+      if (intro.parentNode) intro.parentNode.removeChild(intro);
+    }, 1100);
   }
 
   /* ------------------------------------------------------------------ */
@@ -217,6 +226,8 @@
       return { p: 0, dwell: null, t: 0 };
     }
 
+    var setTrackX = gsap.quickSetter(track, "x", "px");
+
     function apply() {
       walk.horizontal = !reduceMotion && window.innerWidth >= 900;
       document.body.classList.toggle("corridor-on", walk.horizontal);
@@ -224,7 +235,7 @@
         buildMapping();
       } else {
         spacer.style.height = "";
-        track.style.transform = "";
+        setTrackX(0);
       }
       update();
     }
@@ -271,7 +282,7 @@
               /* at the boundary: keep the previous state */
             }
           });
-          track.style.transform = "translate3d(" + tx.toFixed(1) + "px, 0, 0)";
+          setTrackX(tx);
         }
 
         if (posEl) {
@@ -468,9 +479,13 @@
       }
     }
 
+    var orbitTween = null;
+
     function stopAnimation() {
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
+      if (orbitTween) {
+        orbitTween.kill();
+        orbitTween = null;
+      }
     }
 
     function animateTo(target) {
@@ -481,26 +496,26 @@
         return;
       }
 
-      var from = pos;
-      var distance = target - from;
-      var duration = Math.min(880, 380 + Math.abs(distance) * 170);
-      var started = performance.now();
+      var distance = target - pos;
+      var duration = Math.min(0.88, 0.38 + Math.abs(distance) * 0.17); /* seconds */
 
-      function step(now) {
-        var progress = Math.min(1, (now - started) / duration);
-        var eased = 1 - Math.pow(1 - progress, 3);
-        pos = from + distance * eased;
-        render();
-        if (progress < 1) {
-          frame = requestAnimationFrame(step);
-        } else {
-          pos = target;
-          frame = 0;
-          render();
+      orbitTween = gsap.to(
+        { pos: pos },
+        {
+          pos: target,
+          duration: duration,
+          ease: "power3.out",
+          onUpdate: function () {
+            pos = this.targets()[0].pos;
+            render();
+          },
+          onComplete: function () {
+            pos = target;
+            orbitTween = null;
+            render();
+          }
         }
-      }
-
-      frame = requestAnimationFrame(step);
+      );
     }
 
     function goTo(index) {
@@ -641,6 +656,7 @@
     var metrics = [];
     var amplitude = 280;
     var ready = false;
+    var quickTos = [];
 
     function measure() {
       metrics = columns.map(function (column) {
@@ -667,6 +683,11 @@
       );
       amplitude = Math.max(140, Math.min(340, slack / 2));
 
+      /* Create quickTo setters for each column (recreated on layout) */
+      quickTos = columns.map(function (column) {
+        return gsap.quickTo(column, "y", { duration: 0.15, ease: "power2.out" });
+      });
+
       columns.forEach(function (column, index) {
         var offset = Math.round((available - metrics[index].height) / 2);
         column.style.marginTop = offset + "px";
@@ -675,10 +696,10 @@
     }
 
     function setProgress(progress) {
-      if (!ready || reduceMotion) return;
+      if (!ready || reduceMotion || !quickTos.length) return;
       columns.forEach(function (column, index) {
         var shift = (progress - 0.5) * 2 * amplitude * metrics[index].direction;
-        column.style.transform = "translate3d(0, " + shift.toFixed(1) + "px, 0)";
+        quickTos[index](shift);
       });
     }
 
@@ -698,6 +719,9 @@
     var tiles = Array.prototype.slice.call(document.querySelectorAll("[data-member]"));
     if (!tiles.length) return;
 
+    var flipState = null;
+    var animating = false;
+
     function closeAll() {
       tiles.forEach(function (tile) {
         tile.classList.remove("is-open");
@@ -707,14 +731,49 @@
 
     function toggle(tile) {
       var isOpen = tile.classList.contains("is-open");
+
+      if (isOpen) {
+        /* Closing: animate back to grid */
+        if (flipState && window.gsap && gsap.Flip) {
+          animating = true;
+          var flip = gsap.Flip.from(flipState, {
+            duration: 0.4,
+            ease: "power2.inOut",
+            onComplete: function () {
+              animating = false;
+              flipState = null;
+            }
+          });
+        } else {
+          closeAll();
+        }
+        return;
+      }
+
+      /* Opening: capture state, open, flip */
+      if (window.gsap && gsap.Flip) {
+        flipState = gsap.Flip.getState(tiles);
+      }
       closeAll();
-      if (!isOpen) {
-        tile.classList.add("is-open");
-        tile.setAttribute("aria-expanded", "true");
+      tile.classList.add("is-open");
+      tile.setAttribute("aria-expanded", "true");
+
+      if (flipState && window.gsap && gsap.Flip) {
+        animating = true;
+        gsap.Flip.from(flipState, {
+          duration: 0.5,
+          ease: "power2.inOut",
+          stagger: 0.04,
+          onComplete: function () {
+            animating = false;
+            flipState = null;
+          }
+        });
       }
     }
 
     document.addEventListener("click", function (event) {
+      if (animating) return;
       var tile = event.target.closest("[data-member]");
       if (!tile) {
         closeAll();
@@ -725,6 +784,7 @@
 
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        if (animating) return;
         closeAll();
         return;
       }
@@ -732,6 +792,7 @@
       var tile = event.target.closest ? event.target.closest("[data-member]") : null;
       if (!tile) return;
       event.preventDefault();
+      if (animating) return;
       toggle(tile);
     });
   }
