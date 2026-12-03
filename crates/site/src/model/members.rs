@@ -100,11 +100,11 @@ pub const MEMBERS: [Member; 16] = [
         bio: "Hi, I'm Arnav. I like F1, action movies, and a lot more cool things. I joined this society because it empowered me to make something bigger than me, and to be able to create code to help in so many situations.",
     },
     Member {
-        name: "Shreshtha",
+        name: "Shreshth",
         role: "Member",
         year: "Freshman",
         image: "images/members/shreshth.webp",
-        bio: "Shreshtha is an active CSHS member interested in coding, collaboration, and project-based learning.",
+        bio: "Shreshth is an active CSHS member interested in coding, collaboration, and project-based learning.",
     },
     Member {
         name: "Tejas",
