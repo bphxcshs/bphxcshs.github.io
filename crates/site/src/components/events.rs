@@ -27,7 +27,7 @@ pub fn Events() -> impl IntoView {
                                 let mark = art_mark(event.slug);
                                 view! {
                                     <li class="orbit-card" data-orbit-card data-index=index>
-                                        <a class="event-card" href=href data-art=event.slug>
+                                        <div class="event-card" data-art=event.slug>
                                             <span class="event-art" aria-hidden="true">
                                                 <span class="event-art-mark">{mark}</span>
                                             </span>
@@ -54,7 +54,7 @@ pub fn Events() -> impl IntoView {
                                                         .collect_view()}
                                                 </span>
                                             </span>
-                                        </a>
+                                        </div>
                                     </li>
                                 }
                             })
