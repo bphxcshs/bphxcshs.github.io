@@ -56,16 +56,18 @@
   var DWELL_VH = { events: 1.9, members: 1.5 };
 
   /* ------------------------------------------------------------------ */
-  /* Opening sequence: the chapter name in 38 languages, accelerating.  */
+  /* Opening sequence: the chapter name held fixed while code syntax in  */
+  /* 37 languages mutates around it, accelerating.                       */
   /* ------------------------------------------------------------------ */
 
   function runIntro() {
     var intro = document.getElementById("intro");
     var dataEl = document.getElementById("intro-data");
-    var codeEl = document.getElementById("intro-code");
+    var preEl = document.getElementById("intro-pre");
+    var postEl = document.getElementById("intro-post");
     var root = document.documentElement;
 
-    if (!intro || !dataEl || !codeEl) {
+    if (!intro || !dataEl || !preEl || !postEl) {
       if (intro) finishIntro(intro, root);
       else {
         root.classList.remove("intro-pending");
@@ -86,15 +88,21 @@
       return;
     }
 
+    function showSyntax(item) {
+      preEl.textContent = item.pre;
+      postEl.textContent = item.post;
+    }
+
     /* Reduced motion: skip animation, show final state immediately */
     if (reduceMotion) {
-      codeEl.textContent = items[items.length - 1].code;
+      showSyntax(items[items.length - 1]);
       finishIntro(intro, root);
       return;
     }
 
     /* Kill() fires no callbacks, so every exit path funnels through
-       finish(), which owns the teardown exactly once. */
+       finish(), which owns the teardown exactly once. The phrase itself
+       is static in the markup; only the syntax around it changes. */
     var finished = false;
     var tl = null;
     var fallbackTimer = 0;
@@ -104,8 +112,8 @@
       finished = true;
       if (tl) tl.kill();
       clearTimeout(fallbackTimer);
-      /* Exit on the full name, even when skipped mid-cycle */
-      codeEl.textContent = items[items.length - 1].code;
+      /* Exit on the final syntax, even when skipped mid-cycle */
+      showSyntax(items[items.length - 1]);
       finishIntro(intro, root);
     }
 
@@ -114,7 +122,8 @@
     items.forEach(function (item, i) {
       var progress = i / Math.max(1, items.length - 1);
       var wait = (26 + 140 * Math.pow(1 - progress, 2.2)) / 1000; /* seconds */
-      tl.set(codeEl, { textContent: item.code }, i === 0 ? 0 : "+=" + wait);
+      tl.set(preEl, { textContent: item.pre }, i === 0 ? 0 : "+=" + wait);
+      tl.set(postEl, { textContent: item.post }, "<");
     });
 
     /* Click/key to skip */
@@ -420,7 +429,9 @@
     function spread() {
       var width = cardWidth();
       var stageWidth = stage.clientWidth || window.innerWidth;
-      return Math.min(width * 0.94 + 30, stageWidth * 0.42);
+      /* the stage cap only binds on narrow screens; there it pushes the side
+         cards out so they peek at the edges instead of piling onto the front */
+      return Math.min(width * 0.94 + 30, stageWidth * 0.7);
     }
 
     function render() {

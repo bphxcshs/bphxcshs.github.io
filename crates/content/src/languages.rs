@@ -136,7 +136,7 @@ pub const LANGUAGES: [Language; 37] = [
         name: "Fortran",
     },
     Language {
-        code: "DISPLAY 'HELLO WORLD!'",
+        code: "DISPLAY 'Hello World!'",
         comment_start: "* ",
         comment_end: " *",
         name: "COBOL",

@@ -51,14 +51,21 @@ fn json_escape(text: &str) -> String {
 
 fn intro_html() -> String {
     let phrase = "BASIS Phoenix Computer Science Honor Society";
+    let needle = "Hello World!";
     let items: Vec<String> = LANGUAGES
         .iter()
         .map(|language| {
-            let line = language.code.replace("Hello World!", phrase);
+            /* split the hello-world around the phrase so the page can keep
+               the phrase fixed and swap only the surrounding syntax */
+            let (pre, post) = match language.code.find(needle) {
+                Some(i) => (&language.code[..i], &language.code[i + needle.len()..]),
+                None => ("", ""),
+            };
             format!(
-                r#"{{"name":"{name}","code":"{code}"}}"#,
+                r#"{{"name":"{name}","pre":"{pre}","post":"{post}"}}"#,
                 name = json_escape(language.name),
-                code = json_escape(&line),
+                pre = json_escape(pre),
+                post = json_escape(post),
             )
         })
         .collect();
@@ -66,10 +73,11 @@ fn intro_html() -> String {
     format!(
         r#"<div id="intro" class="intro" aria-hidden="true">
 <script type="application/json" id="intro-data">[{items}]</script>
-<p class="intro-line"><code id="intro-code"></code></p>
+<p class="intro-line"><code id="intro-code"><span class="intro-pre" id="intro-pre"></span><span class="intro-phrase">{phrase}</span><span class="intro-post" id="intro-post"></span></code></p>
 </div>
 "#,
         items = items.join(","),
+        phrase = phrase,
     )
 }
 

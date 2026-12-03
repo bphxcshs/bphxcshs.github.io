@@ -1317,13 +1317,35 @@ html.intro-pending .walk-ruler {
 }
 
 .intro-line code {
-  display: inline-block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: baseline;
   max-width: min(88vw, 760px);
   font-family: var(--mono);
-  font-size: clamp(13px, 1.5vw, 18px);
+  /* scaled so the longest syntax + name fits one line at any width */
+  font-size: clamp(6px, 1.8vw, 18px);
   line-height: 1.45;
   color: var(--paper);
-  overflow-wrap: anywhere;
+}
+
+/* The phrase is static markup; pre/post swap per language and hug it
+   from both sides so the name never moves. */
+.intro-pre,
+.intro-post,
+.intro-phrase {
+  white-space: nowrap;
+}
+
+.intro-pre {
+  text-align: right;
+}
+
+.intro-post {
+  text-align: left;
+}
+
+.intro-phrase {
+  padding: 0 2px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1517,6 +1539,7 @@ html.intro-pending .walk-ruler {
   }
 
   .orbit-stage {
+    flex: none;
     height: clamp(440px, 120vw, 540px);
     perspective: 1200px;
   }
