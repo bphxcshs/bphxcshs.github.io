@@ -102,7 +102,6 @@ pub fn index_html() -> String {
 <meta name="description" content="BASIS Phoenix Computer Science Honor Society" />
 <title>CSHS | Basis Phoenix</title>
 {FONT_LINKS}
-<link rel="stylesheet" href="style.css?v={v}" />
 {INTRO_BOOT}
 </head>
 <body class="home">
@@ -120,7 +119,6 @@ pub fn index_html() -> String {
   import init from "./pkg/site.js?v={v}";
   init({{ module_or_path: "./pkg/site_bg.wasm?v={v}" }}).catch(console.error);
 </script>
-<script src="main.js?v={v}" defer></script>
 </body>
 </html>
 "#,
