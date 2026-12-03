@@ -22,7 +22,7 @@ pub fn Events() -> impl IntoView {
                             .iter()
                             .enumerate()
                             .map(|(index, event)| {
-                                let href = format!("events/{}/", event.slug);
+                                //let href = format!("events/{}/", event.slug);
                                 let number = format!("{:02}", index + 1);
                                 let mark = art_mark(event.slug);
                                 view! {
