@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<meta name="description" content="BASIS Phoenix Computer Science Honor Society" />
+<title>CSHS | Basis Phoenix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=Sometype+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+<script>
+if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  document.documentElement.classList.add("intro-pending");
+  window.__introFallback = setTimeout(function () {
+    document.documentElement.classList.remove("intro-pending");
+    document.documentElement.classList.add("intro-done");
+  }, 15000);
+}
+</script>
+</head>
+<body class="home">
+<canvas id="ground" aria-hidden="true"></canvas>
+<noscript>This site requires JavaScript.</noscript>
+<div id="intro" class="intro" aria-hidden="true">
+<script type="application/json" id="intro-data">[{"name":"Python","pre":"print(\"","post":"\")"},{"name":"Java","pre":"System.out.println(\"","post":"\");"},{"name":"JavaScript","pre":"console.log(\"","post":"\");"},{"name":"C++","pre":"std::cout << \"","post":"\" << std::endl;"},{"name":"HTML","pre":"<h1>","post":"</h1>"},{"name":"C","pre":"printf(\"","post":"\");"},{"name":"C#","pre":"Console.WriteLine(\"","post":"\");"},{"name":"Ruby","pre":"puts \"","post":"\""},{"name":"Go","pre":"fmt.Println(\"","post":"\")"},{"name":"Rust","pre":"println!(\"","post":"\");"},{"name":"Swift","pre":"print(\"","post":"\")"},{"name":"PHP","pre":"echo \"","post":"\";"},{"name":"Kotlin","pre":"println(\"","post":"\")"},{"name":"TypeScript","pre":"console.log(\"","post":"\");"},{"name":"R","pre":"print(\"","post":"\")"},{"name":"Lua","pre":"print(\"","post":"\")"},{"name":"Scala","pre":"println(\"","post":"\")"},{"name":"Dart","pre":"print('","post":"');"},{"name":"PowerShell","pre":"Write-Host \"","post":"\""},{"name":"SQL","pre":"SELECT '","post":"';"},{"name":"Fortran","pre":"print *, '","post":"'"},{"name":"COBOL","pre":"DISPLAY '","post":"'"},{"name":"Clojure","pre":"(println \"","post":"\")"},{"name":"Elixir","pre":"IO.puts(\"","post":"\")"},{"name":"Groovy","pre":"println \"","post":"\""},{"name":"Visual Basic","pre":"Console.WriteLine(\"","post":"\")"},{"name":"Objective-C","pre":"NSLog(@\"","post":"\");"},{"name":"Pascal","pre":"WriteLn('","post":"');"},{"name":"Ada","pre":"Put_Line(\"","post":"\");"},{"name":"D","pre":"writeln(\"","post":"\");"},{"name":"Crystal","pre":"puts \"","post":"\""},{"name":"Solidity","pre":"console.log(\"","post":"\");"},{"name":"Delphi","pre":"ShowMessage('","post":"');"},{"name":"Hack","pre":"echo \"","post":"\";"},{"name":"CoffeeScript","pre":"console.log \"","post":"\""},{"name":"ActionScript","pre":"trace(\"","post":"\");"},{"name":"MATLAB","pre":"disp('","post":"')"}]</script>
+<p class="intro-line"><code id="intro-code"><span class="intro-pre" id="intro-pre"></span><span class="intro-phrase">BASIS Phoenix Computer Science Honor Society</span><span class="intro-post" id="intro-post"></span></code></p>
+</div>
+
+<div class="walk-ruler" id="walk-ruler" aria-hidden="true">
+<span class="walk-ruler-pos" id="walk-pos">01 / 06</span>
+<span class="walk-ruler-name" id="walk-name">Arrival</span>
+<span class="walk-ruler-line"><i id="walk-line"></i></span>
+</div>
+    <script src="vendor/gsap.min.js?v=1796285761" defer></script>
+    <script src="vendor/ScrollTrigger.min.js?v=1796285761" defer></script>
+<script type="module">
+  import init from "./pkg/site.js?v=1796285761";
+  init({ module_or_path: "./pkg/site_bg.wasm?v=1796285761" }).catch(console.error);
+</script>
+</body>
+</html>
